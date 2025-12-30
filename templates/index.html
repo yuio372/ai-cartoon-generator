@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>✨ AI卡通头像生成器 - DCGAN & StyleGAN3</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      min-height: 100vh;
+      padding: 2rem;
+      color: #333;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 动态背景粒子效果 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.05" d="M0,96L48,112C96,128,192,160,288,186.7C384,213,480,235,576,213.3C672,192,768,128,864,128C960,128,1056,192,1152,197.3C1248,203,1344,149,1392,122.7L1440,96L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+      background-repeat: repeat-x;
+      background-position: bottom;
+      opacity: 0.6;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+      animation: fadeInDown 1s ease;
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      font-size: 3rem;
+      font-weight: 800;
+      color: white;
+      margin-bottom: 0.8rem;
+      text-shadow: 2px 4px 8px rgba(0, 0, 0, 0.3);
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 1.3rem;
+      font-weight: 300;
+      text-shadow: 1px 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      padding: 2.5rem;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      animation: fadeInUp 0.8s ease;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    .card-title i {
+      font-size: 1.6rem;
+    }
+
+    .model-info {
+      background: linear-gradient(135deg, #f5f7fa 0%, #e4edff 100%);
+      padding: 1.2rem;
+      border-radius: 16px;
+      margin-bottom: 1.5rem;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #555;
+    }
+
+    .model-info strong {
+      color: #333;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 1.5rem;
+    }
+
+    .btn {
+      padding: 1rem 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 180px;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.3);
+      transition: left 0.5s ease;
+    }
+
+    .btn:hover::before {
+      left: 100%;
+    }
+
+    .btn-dcgan {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+    }
+
+    .btn-stylegan {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+    }
+
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn:active {
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .result-section {
+      grid-column: 1 / -1;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      padding: 2.5rem;
+      text-align: center;
+      animation: fadeInUp 1s ease;
+    }
+
+    .result-title {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 2rem;
+      color: #333;
+    }
+
+    .loading {
+      display: none;
+      margin: 2rem 0;
+      color: #555;
+      font-size: 1.2rem;
+      font-weight: 500;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      border: 4px solid rgba(102, 126, 234, 0.3);
+      border-radius: 50%;
+      border-top-color: #667eea;
+      animation: spin 1s linear infinite;
+      margin-right: 12px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .model-tag {
+      display: inline-block;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 0.6rem 1.5rem;
+      border-radius: 30px;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      font-size: 1.1rem;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .image-container {
+      position: relative;
+      display: inline-block;
+      margin: 1.5rem 0;
+      animation: zoomIn 0.5s ease;
+    }
+
+    @keyframes zoomIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    #output-img {
+      max-width: 100%;
+      max-height: 600px;
+      border-radius: 20px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+      display: none;
+      border: 5px solid white;
+      transition: transform 0.3s ease;
+    }
+
+    #output-img:hover {
+      transform: scale(1.02);
+    }
+
+    .action-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 1.2rem;
+      margin-top: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-download, .btn-regenerate {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+      color: white;
+      padding: 1rem 2rem;
+      border: none;
+      border-radius: 50px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 180px;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(17, 153, 142, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .btn-regenerate {
+      background: linear-gradient(135deg, #fc4a1a 0%, #f7b733 100%);
+      box-shadow: 0 4px 15px rgba(252, 74, 26, 0.4);
+    }
+
+    .btn-download:hover, .btn-regenerate:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-download:disabled {
+      background: #cccccc;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .features {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .feature-card {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 1.8rem;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .feature-card i {
+      font-size: 2.5rem;
+      color: #667eea;
+      margin-bottom: 1rem;
+    }
+
+    .feature-card h3 {
+      font-size: 1.2rem;
+      margin-bottom: 0.8rem;
+      color: #333;
+    }
+
+    .feature-card p {
+      font-size: 0.95rem;
+      color: #666;
+      line-height: 1.5;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 3rem;
+      color: white;
+      font-size: 1rem;
+      text-shadow: 1px 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    footer a {
+      color: white;
+      text-decoration: none;
+      font-weight: 600;
+      transition: opacity 0.3s ease;
+    }
+
+    footer a:hover {
+      opacity: 0.8;
+    }
+
+    @media (max-width: 900px) {
+      .main-content {
+        grid-template-columns: 1fr;
+      }
+      h1 {
+        font-size: 2.2rem;
+      }
+      .subtitle {
+        font-size: 1.1rem;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 1rem;
+      }
+      .card {
+        padding: 1.5rem;
+      }
+      .buttons, .action-buttons {
+        flex-direction: column;
+        align-items: center;
+      }
+      .btn, .btn-download, .btn-regenerate {
+        width: 100%;
+        max-width: 280px;
+      }
+      h1 {
+        font-size: 1.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1><i class="fas fa-sparkles"></i> AI卡通头像生成器</h1>
+      <p class="subtitle">基于深度学习的动漫风格图像生成系统</p>
+    </header>
+
+    <div class="main-content">
+      <!-- DCGAN卡片 -->
+      <div class="card">
+        <div class="card-title">
+          <i class="fas fa-paint-brush" style="color: #ff6b6b;"></i>
+          DCGAN 模型
+        </div>
+        <div class="model-info">
+          <strong>深度卷积生成对抗网络</strong>
+          使用卷积神经网络架构，通过生成器和判别器的对抗训练，生成高质量的动漫风格头像。适合快速生成多样化的卡通形象。
+        </div>
+        <div class="buttons">
+          <button class="btn btn-dcgan" onclick="generate('dcgan')">
+            <i class="fas fa-play"></i> 立即生成
+          </button>
+        </div>
+      </div>
+
+      <!-- StyleGAN3卡片 -->
+      <div class="card">
+        <div class="card-title">
+          <i class="fas fa-magic" style="color: #4facfe;"></i>
+          StyleGAN3 模型
+        </div>
+        <div class="model-info">
+          <strong>第三代风格生成对抗网络</strong>
+          NVIDIA最新一代的StyleGAN技术，提供更加精细和真实的图像生成效果，支持更高分辨率和更丰富的细节表现。
+        </div>
+        <div class="buttons">
+          <button class="btn btn-stylegan" onclick="generate('stylegan3')">
+            <i class="fas fa-play"></i> 立即生成
+          </button>
+        </div>
+      </div>
+
+      <!-- 生成结果区域 -->
+      <div class="result-section">
+        <div class="result-title">
+          <i class="fas fa-images"></i> 生成结果
+        </div>
+
+        <div class="loading" id="loading">
+          <span class="spinner"></span> AI正在创作中，请稍候（约10-30秒）...
+        </div>
+
+        <div id="model-name" class="model-tag" style="display: none;"></div>
+        
+        <div class="image-container">
+          <img id="output-img" alt="AI生成的卡通头像">
+        </div>
+
+        <div class="action-buttons">
+          <button id="download-btn" class="btn-download" onclick="downloadImage()" disabled>
+            <i class="fas fa-download"></i> 下载图片
+          </button>
+          <button id="regenerate-btn" class="btn-regenerate" onclick="regenerateLast()" style="display: none;">
+            <i class="fas fa-redo"></i> 重新生成
+          </button>
+        </div>
+      </div>
+
+      <!-- 功能特性 -->
+      <div class="features">
+        <div class="feature-card">
+          <i class="fas fa-bolt"></i>
+          <h3>快速生成</h3>
+          <p>一键生成，10-30秒即可获得高质量动漫头像</p>
+        </div>
+        <div class="feature-card">
+          <i class="fas fa-palette"></i>
+          <h3>风格多样</h3>
+          <p>支持多种AI模型，提供不同风格的卡通头像</p>
+        </div>
+        <div class="feature-card">
+          <i class="fas fa-rocket"></i>
+          <h3>GPU加速</h3>
+          <p>支持CUDA加速，充分利用显卡性能</p>
+        </div>
+        <div class="feature-card">
+          <i class="fas fa-infinity"></i>
+          <h3>无限创作</h3>
+          <p>每次生成都是独一无二的全新作品</p>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <p>© 2025 AI卡通生成器 | Powered by <a href="https://pytorch.org/" target="_blank">PyTorch</a> & Flask</p>
+    </footer>
+  </div>
+
+  <script>
+    let currentImageUrl = '';
+    let lastGenerationType = '';
+
+    async function generate(type) {
+      const buttons = document.querySelectorAll('.btn');
+      const downloadBtn = document.getElementById('download-btn');
+      const regenerateBtn = document.getElementById('regenerate-btn');
+      const loadingEl = document.getElementById('loading');
+      const modelTag = document.getElementById('model-name');
+      const imgEl = document.getElementById('output-img');
+
+      // 禁用按钮 & 重置状态
+      buttons.forEach(btn => btn.disabled = true);
+      downloadBtn.disabled = true;
+      regenerateBtn.style.display = 'none';
+      loadingEl.style.display = 'block';
+      imgEl.style.display = 'none';
+      modelTag.style.display = 'none';
+      currentImageUrl = '';
+      lastGenerationType = type;
+
+      const endpoint = type === 'dcgan' ? '/generate/dcgan' : '/generate/stylegan3';
+
+      try {
+        const response = await fetch(endpoint);
+        const data = await response.json();
+
+        if (data.success) {
+          const timestamp = Date.now();
+          const displayUrl = `/static/output/${data.img_url}?t=${timestamp}`;
+          const downloadUrl = `/static/output/${data.img_url}`;
+
+          modelTag.innerHTML = `<i class="fas fa-check-circle"></i> 使用模型：${data.model}`;
+          modelTag.style.display = 'inline-block';
+          
+          imgEl.onload = function() {
+            imgEl.style.display = 'inline-block';
+            downloadBtn.disabled = false;
+            regenerateBtn.style.display = 'inline-flex';
+          };
+          
+          imgEl.src = displayUrl;
+          currentImageUrl = downloadUrl;
+        } else {
+          alert('❌ 生成失败：' + (data.error || '未知错误'));
+        }
+      } catch (err) {
+        alert('⚠️ 网络请求失败：' + err.message);
+      } finally {
+        buttons.forEach(btn => btn.disabled = false);
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    function regenerateLast() {
+      if (lastGenerationType) {
+        generate(lastGenerationType);
+      }
+    }
+
+    function downloadImage() {
+      if (!currentImageUrl) return;
+
+      const link = document.createElement('a');
+      link.href = currentImageUrl;
+      const filename = currentImageUrl.split('/').pop() || 'ai_cartoon.png';
+      link.download = filename;
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // 显示下载提示
+      const originalText = document.getElementById('download-btn').innerHTML;
+      document.getElementById('download-btn').innerHTML = '<i class="fas fa-check"></i> 下载成功';
+      setTimeout(() => {
+        document.getElementById('download-btn').innerHTML = originalText;
+      }, 2000);
+    }
+
+    // 添加键盘快捷键支持
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'd' || e.key === 'D') {
+        const buttons = document.querySelectorAll('.btn-dcgan');
+        if (buttons[0] && !buttons[0].disabled) {
+          generate('dcgan');
+        }
+      } else if (e.key === 's' || e.key === 'S') {
+        const buttons = document.querySelectorAll('.btn-stylegan');
+        if (buttons[0] && !buttons[0].disabled) {
+          generate('stylegan3');
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        regenerateLast();
+      }
+    });
+  </script>
+</body>
+</html>
